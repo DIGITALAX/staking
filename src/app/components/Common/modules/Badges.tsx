@@ -30,7 +30,7 @@ const Badges: FunctionComponent<{ dict: any }> = ({ dict }) => {
                   draggable={false}
                   alt="badge background"
                 />
-                <div className="flex relative w-fit h-fit self-center mx-auto capitalize font-[family-name:var(--font-dosis)] text-black text-xs text-center z-10 px-1">
+                <div className="flex relative w-fit h-fit self-center mx-auto capitalize font-[family-name:var(--font-dosis)] text-black text-xs text-center z-10 px-1 break-all">
                   {dict?.badges?.[badge.name]}
                 </div>
               </div>

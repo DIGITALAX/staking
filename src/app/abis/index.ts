@@ -7,6 +7,7 @@ import Portal from "./Portal.json";
 import MatroidGlobalStakingPool from "./MatroidGlobalStakingPool.json";
 import MatroidProjectStakingPool from "./MatroidProjectStakingPool.json";
 import MatroidProjectNFTStakingPool from "./MatroidProjectNFTStakingPool.json";
+import MatroidSponsorVault from "./MatroidSponsorVault.json";
 
 export const ABIS = {
   ERC20,
@@ -18,6 +19,7 @@ export const ABIS = {
   MatroidGlobalStakingPool,
   MatroidProjectStakingPool,
   MatroidProjectNFTStakingPool,
+  MatroidSponsorVault,
 } as const;
 
 export const getABI = (contractName: keyof typeof ABIS) => {

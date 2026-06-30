@@ -7,8 +7,12 @@ import Box from "./Box";
 import PoolFrame from "./ui/PoolFrame";
 import PoolActionButton from "./ui/PoolActionButton";
 import { MATROID_CHAIN_ID } from "@/app/lib/constants";
-import { useMatroidGlobal } from "../hooks/useMatroidSubgraph";
+import {
+  useMatroidGlobal,
+  useMatroidSponsor,
+} from "../hooks/useMatroidSubgraph";
 import { useMatroidGlobalStaking } from "../hooks/useMatroidStaking";
+import { useSponsor } from "../hooks/useSponsor";
 
 const formatAmount = (value?: bigint, decimals = 18) => {
   if (!value) return "0";
@@ -18,11 +22,13 @@ const formatAmount = (value?: bigint, decimals = 18) => {
 };
 
 const Matroid = ({ dict }: { dict: any }) => {
-  const { isConnected, chainId } = useAccount();
+  const { address, isConnected, chainId } = useAccount();
   const { switchChain, isPending: isSwitching } = useSwitchChain();
   const [amount, setAmount] = useState("");
+  const [ethAmount, setEthAmount] = useState("");
 
   const { data: globalData } = useMatroidGlobal();
+  const { data: sponsorData } = useMatroidSponsor(address);
   const {
     totalStaked,
     staked,
@@ -36,7 +42,22 @@ const Matroid = ({ dict }: { dict: any }) => {
     isWriting,
   } = useMatroidGlobalStaking();
 
+  const {
+    totalPoints,
+    points,
+    pending,
+    ethBalance,
+    deposit: sponsorDeposit,
+    claim: sponsorClaim,
+    isWriting: isSponsorWriting,
+  } = useSponsor();
+
   const isWrongChain = isConnected && chainId !== MATROID_CHAIN_ID;
+  const canSponsor = Boolean(ethAmount) && Number(ethAmount) > 0;
+  const sponsorShare =
+    totalPoints && totalPoints > 0n && points
+      ? (Number((points * 10000n) / totalPoints) / 100).toFixed(2)
+      : "0";
   const canSubmit = Boolean(amount) && Number(amount) > 0;
   const needsApproval = useMemo(() => {
     if (!allowance || !amount) return true;
@@ -70,6 +91,15 @@ const Matroid = ({ dict }: { dict: any }) => {
 
   const handleClaim = async () => {
     await claim();
+  };
+
+  const handleSponsorDeposit = async () => {
+    if (!canSponsor) return;
+    await sponsorDeposit(ethAmount);
+  };
+
+  const handleSponsorClaim = async () => {
+    await sponsorClaim();
   };
 
   return (
@@ -156,16 +186,13 @@ const Matroid = ({ dict }: { dict: any }) => {
                 <input
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
+                  type="number"
                   placeholder={dict?.amount}
                   className="relative w-full h-10 rounded-md border border-black px-3 text-black bg-white"
                 />
                 {isWrongChain ? (
                   <PoolActionButton
-                    label={
-                      isSwitching
-                        ? dict?.switching
-                        : dict?.switchToLens
-                    }
+                    label={isSwitching ? dict?.switching : dict?.switchToLens}
                     onClick={handleSwitch}
                     disabled={!switchChain || isSwitching}
                   />
@@ -174,12 +201,19 @@ const Matroid = ({ dict }: { dict: any }) => {
                     <PoolActionButton
                       label={dict?.approve}
                       onClick={handleApprove}
-                      disabled={!isConnected || !needsApproval || !canSubmit || isWriting}
+                      disabled={
+                        !isConnected ||
+                        !needsApproval ||
+                        !canSubmit ||
+                        isWriting
+                      }
                     />
                     <PoolActionButton
                       label={dict?.stake}
                       onClick={handleStake}
-                      disabled={!isConnected || needsApproval || !canSubmit || isWriting}
+                      disabled={
+                        !isConnected || needsApproval || !canSubmit || isWriting
+                      }
                     />
                     <PoolActionButton
                       label={dict?.unstake}
@@ -189,15 +223,18 @@ const Matroid = ({ dict }: { dict: any }) => {
                     <PoolActionButton
                       label={dict?.claim}
                       onClick={handleClaim}
-                      disabled={!isConnected || isWriting || !earnedRewards || earnedRewards === 0n}
+                      disabled={
+                        !isConnected ||
+                        isWriting ||
+                        !earnedRewards ||
+                        earnedRewards === 0n
+                      }
                     />
                   </div>
                 )}
               </div>
               <div className="relative w-full h-fit text-xs text-black/80">
-                <span>
-                  {dict?.matroidGlobalPrefix}
-                </span>
+                <span>{dict?.matroidGlobalPrefix}</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -217,6 +254,80 @@ const Matroid = ({ dict }: { dict: any }) => {
                 {globalData?.globalPool
                   ? `${dict?.poolAddress}: ${globalData.globalPool}`
                   : ""}
+              </div>
+            </div>
+          </PoolFrame>
+          <PoolFrame title={`*${dict?.sponsorVault}*`}>
+            <div className="relative w-full h-fit flex flex-col gap-4 font-earl text-sm text-black">
+              <div className="relative w-full h-fit flex flex-col gap-2">
+                <div className="relative w-full h-fit flex flex-row justify-between">
+                  <span>{dict?.totalSponsored}</span>
+                  <span>{formatAmount(totalPoints)} GRASS</span>
+                </div>
+                <div className="relative w-full h-fit flex flex-row justify-between">
+                  <span>{dict?.yourSponsorship}</span>
+                  <span>{formatAmount(points)} GRASS</span>
+                </div>
+                <div className="relative w-full h-fit flex flex-row justify-between">
+                  <span>{dict?.yourShare}</span>
+                  <span>{sponsorShare}%</span>
+                </div>
+                <div className="relative w-full h-fit flex flex-row justify-between">
+                  <span>{dict?.pendingRewards}</span>
+                  <span>{formatAmount(pending)} MONA</span>
+                </div>
+                <div className="relative w-full h-fit flex flex-row justify-between">
+                  <span>{dict?.claimedLifetime}</span>
+                  <span>
+                    {formatAmount(
+                      sponsorData?.totalClaimed
+                        ? BigInt(sponsorData.totalClaimed)
+                        : undefined,
+                    )}{" "}
+                    MONA
+                  </span>
+                </div>
+                <div className="relative w-full h-fit flex flex-row justify-between">
+                  <span>{dict?.walletBalance}</span>
+                  <span>{formatAmount(ethBalance)} ETH</span>
+                </div>
+              </div>
+              <div className="relative w-full h-fit flex flex-col gap-3">
+                <input
+                  value={ethAmount}
+                  onChange={(e) => setEthAmount(e.target.value)}
+                  type="number"
+                  placeholder={dict?.amount}
+                  className="relative w-full h-10 rounded-md border border-black px-3 text-black bg-white"
+                />
+                {isWrongChain ? (
+                  <PoolActionButton
+                    label={isSwitching ? dict?.switching : dict?.switchToLens}
+                    onClick={handleSwitch}
+                    disabled={!switchChain || isSwitching}
+                  />
+                ) : (
+                  <div className="relative w-full h-fit flex flex-row flex-wrap gap-2">
+                    <PoolActionButton
+                      label={dict?.sponsor}
+                      onClick={handleSponsorDeposit}
+                      disabled={!isConnected || !canSponsor || isSponsorWriting}
+                    />
+                    <PoolActionButton
+                      label={dict?.claim}
+                      onClick={handleSponsorClaim}
+                      disabled={
+                        !isConnected ||
+                        isSponsorWriting ||
+                        !pending ||
+                        pending === 0n
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="relative w-full h-fit text-xs text-black/80">
+                <span>{dict?.sponsorBlurb}</span>
               </div>
             </div>
           </PoolFrame>

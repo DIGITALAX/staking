@@ -8,6 +8,8 @@ import {
   MatroidProjectPoolsResponse,
   MatroidERC20StakersResponse,
   MatroidNFTStakersResponse,
+  MatroidSponsorVaultResponse,
+  MatroidSponsorResponse,
 } from "@/app/lib/queries/matroid";
 export const useMatroidGlobal = () => {
   return useQuery({
@@ -47,6 +49,34 @@ export const useMatroidProjectPools = () => {
       return result.data;
     },
     staleTime: 60_000,
+  });
+};
+
+export const useMatroidSponsorVault = () => {
+  return useQuery({
+    queryKey: ["matroid", "sponsorVault"],
+    queryFn: async () => {
+      const result = await graphClient.query<MatroidSponsorVaultResponse>({
+        query: gql(MATROID_QUERIES.sponsorVault),
+      });
+      return result.data?.sponsorVaults?.[0] ?? null;
+    },
+    staleTime: 60_000,
+  });
+};
+
+export const useMatroidSponsor = (user?: string) => {
+  return useQuery({
+    queryKey: ["matroid", "sponsor", user],
+    queryFn: async () => {
+      const result = await graphClient.query<MatroidSponsorResponse>({
+        query: gql(MATROID_QUERIES.sponsorByUser),
+        variables: { user },
+      });
+      return result.data?.sponsors?.[0] ?? null;
+    },
+    staleTime: 60_000,
+    enabled: Boolean(user),
   });
 };
 

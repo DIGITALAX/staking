@@ -76,6 +76,10 @@ const Recuts = ({ dict }: { dict: any }) => {
         title={dict?.recutsSections?.w3fTitle || "W3F"}
         description={dict?.recutsSections?.w3fDescription || ""}
       />
+      <TransitionSection
+        title={dict?.recutsSections?.sponsorTitle || "Sponsor Vault"}
+        description={dict?.recutsSections?.sponsorDescription || ""}
+      />
     </div>
   );
 };

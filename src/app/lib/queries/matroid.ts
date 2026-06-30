@@ -95,6 +95,30 @@ export type MatroidNFTStakersResponse = {
   nftStakers: MatroidNFTStaker[];
 };
 
+export type MatroidSponsorVault = {
+  id: string;
+  totalPoints?: string | null;
+  totalDeposited?: string | null;
+  totalRewards?: string | null;
+  totalClaimed?: string | null;
+  sponsorCount?: number | null;
+};
+
+export type MatroidSponsorVaultResponse = {
+  sponsorVaults: MatroidSponsorVault[];
+};
+
+export type MatroidSponsor = {
+  id: string;
+  points: string;
+  totalDeposited: string;
+  totalClaimed: string;
+};
+
+export type MatroidSponsorResponse = {
+  sponsors: MatroidSponsor[];
+};
+
 export const MATROID_QUERIES = {
   global: `
     query Global {
@@ -184,6 +208,28 @@ export const MATROID_QUERIES = {
         totalWeight
         tokenIds
         pool { id }
+      }
+    }
+  `,
+  sponsorVault: `
+    query SponsorVault {
+      sponsorVaults(first: 1) {
+        id
+        totalPoints
+        totalDeposited
+        totalRewards
+        totalClaimed
+        sponsorCount
+      }
+    }
+  `,
+  sponsorByUser: `
+    query Sponsor($user: Bytes!) {
+      sponsors(where: { account: $user }) {
+        id
+        points
+        totalDeposited
+        totalClaimed
       }
     }
   `,
