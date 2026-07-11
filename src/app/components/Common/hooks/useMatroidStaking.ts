@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import {
   useAccount,
+  useBlock,
   useReadContract,
   useReadContracts,
   useSwitchChain,
@@ -9,6 +10,7 @@ import {
 import { isAddress, parseUnits, type Abi } from "viem";
 import { ABIS } from "@/app/abis";
 import { MATROID_ADDRESSES, MATROID_CHAIN_ID } from "@/app/lib/constants";
+import useTx from "./useTx";
 
 const RATE_SCALE = 10n ** 18n;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -45,6 +47,7 @@ export const useMatroidGlobalStaking = () => {
   const { address } = useAccount();
   const { switchChain } = useSwitchChain();
   const { writeContractAsync, isPending: isWriting } = useWriteContract();
+  const { track } = useTx();
 
   const poolAddress = MATROID_ADDRESSES.globalStakingPool;
   const monaAddress = MATROID_ADDRESSES.mona;
@@ -136,20 +139,22 @@ export const useMatroidGlobalStaking = () => {
     query: { enabled: isMonaReady && Boolean(address) },
   });
 
+  const { data: latestBlock } = useBlock({ chainId: MATROID_CHAIN_ID });
+
   const earnedRewards = useMemo(() => {
     if (
-      !totalStaked ||
-      !rewardPerTokenStored ||
-      !lastUpdateTime ||
-      !rewardRate ||
-      !periodFinish ||
-      !userRewardPerTokenPaid ||
+      totalStaked === undefined ||
+      rewardPerTokenStored === undefined ||
+      lastUpdateTime === undefined ||
+      rewardRate === undefined ||
+      periodFinish === undefined ||
+      userRewardPerTokenPaid === undefined ||
       pendingRewards === undefined ||
-      !staked
+      staked === undefined
     ) {
       return null;
     }
-    const now = toNow();
+    const now = latestBlock?.timestamp ?? toNow();
     const nextRewardPerToken = rewardPerToken(
       totalStaked as bigint,
       rewardPerTokenStored as bigint,
@@ -173,6 +178,7 @@ export const useMatroidGlobalStaking = () => {
     userRewardPerTokenPaid,
     pendingRewards,
     staked,
+    latestBlock,
   ]);
 
   const ensureChain = async () => {
@@ -181,51 +187,76 @@ export const useMatroidGlobalStaking = () => {
   };
 
   const approve = async (amount: string) => {
-    if (!address || !isMonaReady || !isPoolReady) return;
-    await ensureChain();
-    await writeContractAsync({
-      address: monaAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.ERC20,
-      functionName: "approve",
-      args: [poolAddress as `0x${string}`, parseUnits(amount, 18)],
-    });
+    if (!isMonaReady || !isPoolReady) return;
+    await track(
+      "approve",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: monaAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.ERC20,
+          functionName: "approve",
+          args: [poolAddress as `0x${string}`, parseUnits(amount, 18)],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const stake = async (amount: string) => {
-    if (!address || !isPoolReady) return;
-    await ensureChain();
-    await writeContractAsync({
-      address: poolAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.MatroidGlobalStakingPool,
-      functionName: "stake",
-      args: [parseUnits(amount, 18)],
-    });
+    if (!isPoolReady) return;
+    await track(
+      "stake",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: poolAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.MatroidGlobalStakingPool,
+          functionName: "stake",
+          args: [parseUnits(amount, 18)],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const unstake = async (amount: string) => {
-    if (!address || !isPoolReady) return;
-    await ensureChain();
-    await writeContractAsync({
-      address: poolAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.MatroidGlobalStakingPool,
-      functionName: "unstake",
-      args: [parseUnits(amount, 18)],
-    });
+    if (!isPoolReady) return;
+    await track(
+      "unstake",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: poolAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.MatroidGlobalStakingPool,
+          functionName: "unstake",
+          args: [parseUnits(amount, 18)],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const claim = async () => {
-    if (!address || !isPoolReady) return;
-    await ensureChain();
-    await writeContractAsync({
-      address: poolAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.MatroidGlobalStakingPool,
-      functionName: "claim",
-    });
+    if (!isPoolReady) return;
+    await track(
+      "claim",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: poolAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.MatroidGlobalStakingPool,
+          functionName: "claim",
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
+
 
   return {
     poolAddress,
@@ -256,6 +287,7 @@ export const useMatroidProjectPoolStaking = ({
   const { address } = useAccount();
   const { switchChain } = useSwitchChain();
   const { writeContractAsync, isPending: isWriting } = useWriteContract();
+  const { track } = useTx();
 
   const monaAddress = MATROID_ADDRESSES.mona;
   const isPoolReady =
@@ -359,25 +391,37 @@ export const useMatroidProjectPoolStaking = ({
     query: { enabled: rewardCalls.length > 0 },
   });
 
+  const { data: latestBlock } = useBlock({ chainId: MATROID_CHAIN_ID });
+
   const rewards = useMemo(() => {
     const tokens = rewardTokens?.filter(Boolean) as string[] | undefined;
     if (!tokens?.length || !rewardReads.data?.length) return null;
     if (!totalStaked || !userStaked) return null;
 
-    const now = toNow();
+    const now = latestBlock?.timestamp ?? toNow();
     const result: Record<string, bigint> = {};
     for (let i = 0; i < tokens.length; i++) {
       const baseIndex = i * 3;
-      const rewardInfo = rewardReads.data?.[baseIndex]?.result as
-        | {
-            enabled: boolean;
-            rewardRate: bigint;
-            lastUpdateTime: bigint;
-            periodFinish: bigint;
-            rewardPerTokenStored: bigint;
-            queuedRewards: bigint;
-          }
-        | undefined;
+      const rawInfo = rewardReads.data?.[baseIndex]?.result as any;
+      const rewardInfo = rawInfo
+        ? Array.isArray(rawInfo)
+          ? {
+              enabled: rawInfo[0] as boolean,
+              rewardRate: rawInfo[1] as bigint,
+              lastUpdateTime: rawInfo[2] as bigint,
+              periodFinish: rawInfo[3] as bigint,
+              rewardPerTokenStored: rawInfo[4] as bigint,
+              queuedRewards: rawInfo[5] as bigint,
+            }
+          : (rawInfo as {
+              enabled: boolean;
+              rewardRate: bigint;
+              lastUpdateTime: bigint;
+              periodFinish: bigint;
+              rewardPerTokenStored: bigint;
+              queuedRewards: bigint;
+            })
+        : undefined;
       const pending = rewardReads.data?.[baseIndex + 1]?.result as
         | bigint
         | undefined;
@@ -385,7 +429,13 @@ export const useMatroidProjectPoolStaking = ({
         | bigint
         | undefined;
 
-      if (!rewardInfo || pending === undefined || debt === undefined) continue;
+      if (
+        !rewardInfo ||
+        typeof rewardInfo.rewardRate !== "bigint" ||
+        pending === undefined ||
+        debt === undefined
+      )
+        continue;
       const nextRewardPerToken = rewardPerToken(
         totalStaked as bigint,
         rewardInfo.rewardPerTokenStored,
@@ -402,7 +452,7 @@ export const useMatroidProjectPoolStaking = ({
       );
     }
     return result;
-  }, [rewardReads.data, rewardTokens, totalStaked, userStaked]);
+  }, [rewardReads.data, rewardTokens, totalStaked, userStaked, latestBlock]);
 
   const ensureChain = async () => {
     if (!switchChain) return;
@@ -410,91 +460,134 @@ export const useMatroidProjectPoolStaking = ({
   };
 
   const approve = async (amount: string) => {
-    if (!address || !isMonaReady || !isPoolReady) return;
-    await ensureChain();
-    await writeContractAsync({
-      address: monaAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.ERC20,
-      functionName: "approve",
-      args: [poolAddress as `0x${string}`, parseUnits(amount, 18)],
-    });
+    if (!isMonaReady || !isPoolReady) return;
+    await track(
+      "approve",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: monaAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.ERC20,
+          functionName: "approve",
+          args: [poolAddress as `0x${string}`, parseUnits(amount, 18)],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const stake = async (amount: string) => {
-    if (!address || !isPoolReady || kind !== "erc20") return;
-    await ensureChain();
-    await writeContractAsync({
-      address: poolAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.MatroidProjectStakingPool,
-      functionName: "stake",
-      args: [parseUnits(amount, 18)],
-    });
+    if (!isPoolReady || kind !== "erc20") return;
+    await track(
+      "stake",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: poolAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.MatroidProjectStakingPool,
+          functionName: "stake",
+          args: [parseUnits(amount, 18)],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const unstake = async (amount: string) => {
-    if (!address || !isPoolReady || kind !== "erc20") return;
-    await ensureChain();
-    await writeContractAsync({
-      address: poolAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.MatroidProjectStakingPool,
-      functionName: "unstake",
-      args: [parseUnits(amount, 18)],
-    });
+    if (!isPoolReady || kind !== "erc20") return;
+    await track(
+      "unstake",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: poolAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.MatroidProjectStakingPool,
+          functionName: "unstake",
+          args: [parseUnits(amount, 18)],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const claim = async (token: string) => {
-    if (!address || !isPoolReady) return;
-    await ensureChain();
-    await writeContractAsync({
-      address: poolAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi:
-        kind === "erc20"
-          ? ABIS.MatroidProjectStakingPool
-          : ABIS.MatroidProjectNFTStakingPool,
-      functionName: "claim",
-      args: [token as `0x${string}`],
-    });
+    if (!isPoolReady) return;
+    await track(
+      "claim",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: poolAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi:
+            kind === "erc20"
+              ? ABIS.MatroidProjectStakingPool
+              : ABIS.MatroidProjectNFTStakingPool,
+          functionName: "claim",
+          args: [token as `0x${string}`],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const approveNft = async (nft: string) => {
-    if (!address || !isPoolReady || kind !== "nft") return;
-    await ensureChain();
-    await writeContractAsync({
-      address: nft as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.ERC721,
-      functionName: "setApprovalForAll",
-      args: [poolAddress as `0x${string}`, true],
-    });
+    if (!isPoolReady || kind !== "nft") return;
+    await track(
+      "approve",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: nft as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.ERC721,
+          functionName: "setApprovalForAll",
+          args: [poolAddress as `0x${string}`, true],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const stakeNft = async (nft: string, tokenId: string) => {
-    if (!address || !isPoolReady || kind !== "nft") return;
-    await ensureChain();
-    await writeContractAsync({
-      address: poolAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.MatroidProjectNFTStakingPool,
-      functionName: "stakeNFT",
-      args: [nft as `0x${string}`, BigInt(tokenId)],
-    });
+    if (!isPoolReady || kind !== "nft") return;
+    await track(
+      "stake",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: poolAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.MatroidProjectNFTStakingPool,
+          functionName: "stakeNFT",
+          args: [nft as `0x${string}`, BigInt(tokenId)],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
 
   const unstakeNft = async (nft: string, tokenId: string) => {
-    if (!address || !isPoolReady || kind !== "nft") return;
-    await ensureChain();
-    await writeContractAsync({
-      address: poolAddress as `0x${string}`,
-      chainId: MATROID_CHAIN_ID,
-      abi: ABIS.MatroidProjectNFTStakingPool,
-      functionName: "unstakeNFT",
-      args: [nft as `0x${string}`, BigInt(tokenId)],
-    });
+    if (!isPoolReady || kind !== "nft") return;
+    await track(
+      "unstake",
+      async () => {
+        await ensureChain();
+        return await writeContractAsync({
+          address: poolAddress as `0x${string}`,
+          chainId: MATROID_CHAIN_ID,
+          abi: ABIS.MatroidProjectNFTStakingPool,
+          functionName: "unstakeNFT",
+          args: [nft as `0x${string}`, BigInt(tokenId)],
+        });
+      },
+      MATROID_CHAIN_ID,
+    );
   };
+
 
   return {
     totalStaked: totalStaked as bigint | undefined,

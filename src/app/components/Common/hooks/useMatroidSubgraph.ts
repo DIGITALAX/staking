@@ -95,6 +95,19 @@ export const useMatroidErc20Stakers = (user?: string) => {
   });
 };
 
+export const useMatroidAllNftStakers = () => {
+  return useQuery({
+    queryKey: ["matroid", "allNftStakers"],
+    queryFn: async () => {
+      const result = await graphClient.query<MatroidNFTStakersResponse>({
+        query: gql(MATROID_QUERIES.allNftStakers),
+      });
+      return result.data;
+    },
+    staleTime: 60_000,
+  });
+};
+
 export const useMatroidNftStakers = (user?: string) => {
   return useQuery({
     queryKey: ["matroid", "nftStakers", user],

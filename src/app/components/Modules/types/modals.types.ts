@@ -1,5 +1,13 @@
 import { Post } from "@lens-protocol/client";
 
+export interface TxModal {
+  open: boolean;
+  status: "wallet" | "pending" | "success" | "error";
+  label?: string;
+  hash?: `0x${string}`;
+  message?: string;
+}
+
 export interface FullScreenVideo {
   open: boolean;
   time?: number;

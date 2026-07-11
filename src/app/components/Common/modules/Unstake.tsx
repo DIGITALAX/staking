@@ -15,6 +15,7 @@ import PoolFrame from "./ui/PoolFrame";
 import PoolActionButton from "./ui/PoolActionButton";
 import { PoolConfig } from "../types/common.types";
 import { ABIS } from "@/app/abis";
+import useTx from "../hooks/useTx";
 
 const formatAmount = (value?: bigint, decimals = 18) => {
   if (!value) return "0";
@@ -27,6 +28,7 @@ const PoolCard = ({ pool, dict }: { pool: PoolConfig; dict: any }) => {
   const { address, isConnected, chainId } = useAccount();
   const { switchChain, isPending: isSwitching } = useSwitchChain();
   const { writeContractAsync, isPending: isWriting } = useWriteContract();
+  const { track } = useTx();
   const [txError, setTxError] = useState<string | null>(null);
 
   const isWrongChain = isConnected && chainId !== pool.chainId;
@@ -128,91 +130,100 @@ const PoolCard = ({ pool, dict }: { pool: PoolConfig; dict: any }) => {
   };
 
   const handleClaim = async () => {
-    if (!address) return;
     setTxError(null);
-    try {
-      if (pool.kind === "mona") {
-        await writeContractAsync({
+    if (pool.kind === "mona") {
+      await track(
+        "claim",
+        () =>
+          writeContractAsync({
+            address: pool.stakingAddress,
+            chainId: pool.chainId,
+            abi: ABIS.MonaStaking,
+            functionName: "claimReward",
+          }),
+        pool.chainId,
+      );
+      return;
+    }
+    await track(
+      "claim",
+      () =>
+        writeContractAsync({
           address: pool.stakingAddress,
           chainId: pool.chainId,
-          abi: ABIS.MonaStaking,
+          abi: ABIS.NFTStaking,
           functionName: "claimReward",
-        });
-        return;
-      }
-      await writeContractAsync({
-        address: pool.stakingAddress,
-        chainId: pool.chainId,
-        abi: ABIS.NFTStaking,
-        functionName: "claimReward",
-        args: [address],
-      });
-    } catch (error) {
-      setTxError(dict?.claimFailed);
-    }
+          args: [address as `0x${string}`],
+        }),
+      pool.chainId,
+    );
   };
 
   const handleUnstakeMona = async (amount?: bigint) => {
     if (!amount || amount === 0n) return;
     setTxError(null);
-    try {
-      await writeContractAsync({
-        address: pool.stakingAddress,
-        chainId: pool.chainId,
-        abi: ABIS.MonaStaking,
-        functionName: "unstake",
-        args: [amount],
-      });
-    } catch (error) {
-      setTxError(dict?.unstakeFailed);
-    }
+    await track(
+      "unstake",
+      () =>
+        writeContractAsync({
+          address: pool.stakingAddress,
+          chainId: pool.chainId,
+          abi: ABIS.MonaStaking,
+          functionName: "unstake",
+          args: [amount],
+        }),
+      pool.chainId,
+    );
   };
 
   const handleUnstakeLP = async (amount?: bigint) => {
     if (!amount || amount === 0n) return;
     setTxError(null);
-    try {
-      await writeContractAsync({
-        address: pool.stakingAddress,
-        chainId: pool.chainId,
-        abi: ABIS.MonaStaking,
-        functionName: "unstakeLP",
-        args: [amount],
-      });
-    } catch (error) {
-      setTxError(dict?.unstakeFailed);
-    }
+    await track(
+      "unstake",
+      () =>
+        writeContractAsync({
+          address: pool.stakingAddress,
+          chainId: pool.chainId,
+          abi: ABIS.MonaStaking,
+          functionName: "unstakeLP",
+          args: [amount],
+        }),
+      pool.chainId,
+    );
   };
 
   const handleUnstakeToken = async (tokenId: bigint) => {
     setTxError(null);
-    try {
-      await writeContractAsync({
-        address: pool.stakingAddress,
-        chainId: pool.chainId,
-        abi: ABIS.NFTStaking,
-        functionName: "unstake",
-        args: [tokenId],
-      });
-    } catch (error) {
-      setTxError(dict?.unstakeFailed);
-    }
+    await track(
+      "unstake",
+      () =>
+        writeContractAsync({
+          address: pool.stakingAddress,
+          chainId: pool.chainId,
+          abi: ABIS.NFTStaking,
+          functionName: "unstake",
+          args: [tokenId],
+        }),
+      pool.chainId,
+    );
   };
 
   const handleUnstakeAll = async () => {
     if (!tokenIds.length) return;
     setTxError(null);
-    try {
-      await writeContractAsync({
-        address: pool.stakingAddress,
-        chainId: pool.chainId,
-        abi: ABIS.NFTStaking,
-        functionName: "unstakeBatch",
-        args: [tokenIds],
-      });
-    } catch (error) {
-      setTxError(dict?.unstakeAllFailed);
-    }
+    await track(
+      "unstake",
+      () =>
+        writeContractAsync({
+          address: pool.stakingAddress,
+          chainId: pool.chainId,
+          abi: ABIS.NFTStaking,
+          functionName: "unstakeBatch",
+          args: [tokenIds],
+        }),
+      pool.chainId,
+    );
   };
 
   return (

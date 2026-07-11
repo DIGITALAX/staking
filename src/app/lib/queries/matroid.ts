@@ -36,11 +36,17 @@ export type MatroidProjectMetadata = {
   title?: string | null;
   image?: string | null;
   description?: string | null;
+  link?: string | null;
+  languages?: string[] | null;
 };
 
 export type MatroidProject = {
   id: string;
+  metadataUri?: string | null;
   metadata?: MatroidProjectMetadata | null;
+  globalSplitBps?: number | null;
+  projectErc20SplitBps?: number | null;
+  projectNftSplitBps?: number | null;
 };
 
 export type MatroidWhitelistedNft = {
@@ -152,15 +158,21 @@ export const MATROID_QUERIES = {
   `,
   projectPools: `
     query ProjectPools {
-      projectPoolERC20s {
+      projectPoolERC20s: projectPoolERC20S {
         id
         project {
           id
+          metadataUri
+          globalSplitBps
+          projectErc20SplitBps
+          projectNftSplitBps
           metadata {
             id
             title
             image
             description
+            link
+            languages
           }
         }
         totalStaked
@@ -171,11 +183,17 @@ export const MATROID_QUERIES = {
         id
         project {
           id
+          metadataUri
+          globalSplitBps
+          projectErc20SplitBps
+          projectNftSplitBps
           metadata {
             id
             title
             image
             description
+            link
+            languages
           }
         }
         totalWeight
@@ -202,10 +220,19 @@ export const MATROID_QUERIES = {
   `,
   nftStakersByUser: `
     query NFTStakers($user: Bytes!) {
-      nftStakers(where: { user: $user }) {
+      nftStakers: nftstakers(where: { user: $user }) {
         id
         user
         totalWeight
+        tokenIds
+        pool { id }
+      }
+    }
+  `,
+  allNftStakers: `
+    query AllNFTStakers {
+      nftStakers: nftstakers(first: 1000) {
+        id
         tokenIds
         pool { id }
       }

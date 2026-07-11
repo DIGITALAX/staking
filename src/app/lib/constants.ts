@@ -2,15 +2,20 @@ import { PoolConfig } from "../components/Common/types/common.types";
 
 export const LOCALES: string[] = ["en", "es", "pt", "ar"];
 
-export const INFURA_GATEWAY: string = "https://thedial.infura-ipfs.io";
+export const INFURA_GATEWAY: string = "https://cdn.digitalax.xyz";
 export const INFURA_GATEWAY_INTERNAL: string =
-  "https://digitalax.xyz/api/infura/";
+  "https://cdn.digitalax.xyz/ipfs/";
 
-export const MATROID_CHAIN_ID = 232;
+export const MATROID_CHAIN_ID = Number(
+  process.env.NEXT_PUBLIC_MATROID_CHAIN_ID ?? 232,
+);
 export const MATROID_ADDRESSES = {
-  mona: "0x28547B5b6B405A1444A17694AC84aa2d6A03b3Bd",
-  globalStakingPool: "0x0000000000000000000000000000000000000000",
-  sponsorVault: "0x0000000000000000000000000000000000000000",
+  mona: (process.env.NEXT_PUBLIC_MONA ??
+    "0x28547B5b6B405A1444A17694AC84aa2d6A03b3Bd") as `0x${string}`,
+  globalStakingPool: (process.env.NEXT_PUBLIC_GLOBAL_STAKING_POOL ??
+    "0x0000000000000000000000000000000000000000") as `0x${string}`,
+  sponsorVault: (process.env.NEXT_PUBLIC_SPONSOR_VAULT ??
+    "0x0000000000000000000000000000000000000000") as `0x${string}`,
 } as const;
 
 export const CHROMADIN: `0x${string}` =

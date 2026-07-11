@@ -47,6 +47,7 @@ const Matroid = ({ dict }: { dict: any }) => {
     points,
     pending,
     ethBalance,
+    poolBalance,
     deposit: sponsorDeposit,
     claim: sponsorClaim,
     isWriting: isSponsorWriting,
@@ -92,6 +93,7 @@ const Matroid = ({ dict }: { dict: any }) => {
   const handleClaim = async () => {
     await claim();
   };
+
 
   const handleSponsorDeposit = async () => {
     if (!canSponsor) return;
@@ -261,6 +263,10 @@ const Matroid = ({ dict }: { dict: any }) => {
             <div className="relative w-full h-fit flex flex-col gap-4 font-earl text-sm text-black">
               <div className="relative w-full h-fit flex flex-col gap-2">
                 <div className="relative w-full h-fit flex flex-row justify-between">
+                  <span>{dict?.poolFuel}</span>
+                  <span>{formatAmount(poolBalance)} GRASS</span>
+                </div>
+                <div className="relative w-full h-fit flex flex-row justify-between">
                   <span>{dict?.totalSponsored}</span>
                   <span>{formatAmount(totalPoints)} GRASS</span>
                 </div>
@@ -289,7 +295,7 @@ const Matroid = ({ dict }: { dict: any }) => {
                 </div>
                 <div className="relative w-full h-fit flex flex-row justify-between">
                   <span>{dict?.walletBalance}</span>
-                  <span>{formatAmount(ethBalance)} ETH</span>
+                  <span>{formatAmount(ethBalance)} GRASS</span>
                 </div>
               </div>
               <div className="relative w-full h-fit flex flex-col gap-3">

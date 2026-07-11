@@ -3,10 +3,10 @@ import { createContext, SetStateAction, useEffect, useState } from "react";
 import { WagmiProvider, createConfig, http } from "wagmi";
 import { injected } from "wagmi/connectors";
 import { ConnectKitProvider } from "connectkit";
-import { mainnet, polygon } from "wagmi/chains";
+import { mainnet, polygon, anvil, zksyncInMemoryNode } from "wagmi/chains";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { mainnet as lens, PublicClient } from "@lens-protocol/client";
-import { FullScreenVideo } from "./components/Modules/types/modals.types";
+import { FullScreenVideo, TxModal } from "./components/Modules/types/modals.types";
 import { chains } from "@lens-chain/sdk/viem";
 import { MonaStats } from "./components/Common/types/common.types";
 
@@ -26,6 +26,8 @@ export const ModalContext = createContext<
       fullScreenVideo: FullScreenVideo;
       statsCache: StatsCache;
       setStatsCache: (e: SetStateAction<StatsCache>) => void;
+      txModal: TxModal;
+      setTxModal: (e: SetStateAction<TxModal>) => void;
     }
   | undefined
 >(undefined);
@@ -33,7 +35,7 @@ export const ModalContext = createContext<
 const connectors = [injected({ target: "metaMask" })];
 
 export const config = createConfig({
-  chains: [mainnet, polygon, chains.mainnet],
+  chains: [mainnet, polygon, chains.mainnet, anvil, zksyncInMemoryNode],
   transports: {
     [mainnet.id]: http(
       `https://rpc.lens.xyz/${process.env.NEXT_PUBLIC_ALCHEMY_KEY}`,
@@ -42,6 +44,10 @@ export const config = createConfig({
       `https://rpc.lens.xyz/${process.env.NEXT_PUBLIC_ALCHEMY_KEY}`,
     ),
     [chains.mainnet.id]: http("https://rpc.lens.xyz"),
+    [anvil.id]: http("http://127.0.0.1:8545"),
+    [zksyncInMemoryNode.id]: http(
+      process.env.NEXT_PUBLIC_ZKSYNC_RPC_URL || "http://127.0.0.1:8011",
+    ),
   },
   connectors,
   ssr: true,
@@ -58,6 +64,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   });
   const [statsCache, setStatsCache] = useState<StatsCache>({
     loaded: false,
+  });
+  const [txModal, setTxModal] = useState<TxModal>({
+    open: false,
+    status: "wallet",
   });
 
   useEffect(() => {
@@ -82,6 +92,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
               setFullScreenVideo,
               statsCache,
               setStatsCache,
+              txModal,
+              setTxModal,
             }}
           >
             {children}
