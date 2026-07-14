@@ -35,7 +35,7 @@ export const ModalContext = createContext<
 const connectors = [injected({ target: "metaMask" })];
 
 export const config = createConfig({
-  chains: [mainnet, polygon, chains.mainnet, anvil, zksyncInMemoryNode],
+  chains: [mainnet, polygon, chains.mainnet, chains.testnet, anvil, zksyncInMemoryNode],
   transports: {
     [mainnet.id]: http(
       `https://rpc.lens.xyz/${process.env.NEXT_PUBLIC_ALCHEMY_KEY}`,
@@ -44,6 +44,10 @@ export const config = createConfig({
       `https://rpc.lens.xyz/${process.env.NEXT_PUBLIC_ALCHEMY_KEY}`,
     ),
     [chains.mainnet.id]: http("https://rpc.lens.xyz"),
+    [chains.testnet.id]: http(
+      process.env.NEXT_PUBLIC_LENS_TESTNET_RPC_URL ||
+        "https://rpc.testnet.lens.xyz",
+    ),
     [anvil.id]: http("http://127.0.0.1:8545"),
     [zksyncInMemoryNode.id]: http(
       process.env.NEXT_PUBLIC_ZKSYNC_RPC_URL || "http://127.0.0.1:8011",
