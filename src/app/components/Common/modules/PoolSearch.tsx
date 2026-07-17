@@ -274,9 +274,9 @@ const ProjectPoolCard = ({
               </span>
             </div>
           ) : null}
-          {rewardEntries.map(([token, value]) => (
+          {rewardEntries.map(([token, value], i) => (
             <div
-              key={token}
+              key={token + value + i}
               className="relative w-full h-fit flex flex-row justify-between gap-2"
             >
               <span className="text-white/60">{dict?.reward}</span>
