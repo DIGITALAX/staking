@@ -1,15 +1,15 @@
 import { ApolloClient, InMemoryCache, HttpLink } from "@apollo/client";
 
-const getMatroidUri = () => {
+const getProxyUri = (path: string) => {
   if (typeof window === "undefined") {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
-    return `${baseUrl}/api/graphql/matroid`;
+    return `${baseUrl}/api/graphql/${path}`;
   }
-  return "/api/graphql/matroid";
+  return `/api/graphql/${path}`;
 };
 
 const httpLinkMatroid = new HttpLink({
-  uri: getMatroidUri(),
+  uri: getProxyUri("matroid"),
 });
 
 export const graphClient = new ApolloClient({
@@ -18,7 +18,7 @@ export const graphClient = new ApolloClient({
 });
 
 const polyUnstakeLink = new HttpLink({
-  uri: `https://gateway.thegraph.com/api/${process.env.NEXT_PUBLIC_GRAPH_KEY}/subgraphs/id/DcGz9H9k4fNnTLP86GJmTRCQ3jmfrT6bSemgmsiXJjt8`,
+  uri: getProxyUri("unstake/poly"),
 });
 
 export const graphPolyUnstakeClient = new ApolloClient({
@@ -27,7 +27,7 @@ export const graphPolyUnstakeClient = new ApolloClient({
 });
 
 const ethUnstakeLink = new HttpLink({
-  uri: `https://gateway.thegraph.com/api/${process.env.NEXT_PUBLIC_GRAPH_KEY}/subgraphs/id/9PvEAfH671uAzzDmgkkYausJgoB1CXKvziTMaaxtMCF1`,
+  uri: getProxyUri("unstake/eth"),
 });
 
 export const graphEthUnstakeClient = new ApolloClient({

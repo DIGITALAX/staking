@@ -8,21 +8,40 @@ const nextConfig: NextConfig = {
     scrollRestoration: true,
     optimizeCss: true,
   },
-  turbopack: {},
+  turbopack: {
+    resolveAlias: {
+      "@x402/core": "./src/app/lib/empty.ts",
+      "@x402/core/*": "./src/app/lib/empty.ts",
+      "@x402/evm": "./src/app/lib/empty.ts",
+      "@x402/evm/*": "./src/app/lib/empty.ts",
+      "@x402/svm": "./src/app/lib/empty.ts",
+      "@x402/svm/*": "./src/app/lib/empty.ts",
+      "@x402/extensions": "./src/app/lib/empty.ts",
+      "@x402/extensions/*": "./src/app/lib/empty.ts",
+      "@x402/express": "./src/app/lib/empty.ts",
+      "@x402/express/*": "./src/app/lib/empty.ts",
+      "@x402/fetch": "./src/app/lib/empty.ts",
+      "@x402/fetch/*": "./src/app/lib/empty.ts",
+    },
+  },
   webpack: (config) => {
     config.resolve.fallback = {
       ...config.resolve.fallback,
-      '@react-native-async-storage/async-storage': false,
+      "@react-native-async-storage/async-storage": false,
+    };
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "@x402/core": false,
+      "@x402/evm": false,
+      "@x402/svm": false,
+      "@x402/extensions": false,
+      "@x402/express": false,
+      "@x402/fetch": false,
     };
     return config;
   },
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "cdn.digitalax.xyz",
-        pathname: "/ipfs/**",
-      },
       {
         protocol: "https",
         hostname: "cdn.digitalax.xyz",
@@ -34,34 +53,25 @@ const nextConfig: NextConfig = {
   },
   trailingSlash: true,
   async headers() {
-    let headersConfig: any[] = [];
-
-    const allowedOrigins = [
-      "https://cdn.digitalax.xyz",
-      "https://digitalax.xyz",
-    ];
-    allowedOrigins.forEach((origin) => {
-      headersConfig.push({
+    return [
+      {
         source: "/(.*)",
         headers: [
           {
-            key: "Access-Control-Allow-Origin",
-            value: origin,
+            key: "X-Content-Type-Options",
+            value: "nosniff",
           },
           {
-            key: "Access-Control-Allow-Headers",
-            value:
-              "Origin, X-Requested-With, Content-Type, Accept, Authorization",
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
           },
           {
-            key: "Access-Control-Allow-Methods",
-            value: "GET, POST, PUT, DELETE, OPTIONS",
+            key: "X-Frame-Options",
+            value: "SAMEORIGIN",
           },
         ],
-      });
-    });
-
-    return headersConfig;
+      },
+    ];
   },
 };
 

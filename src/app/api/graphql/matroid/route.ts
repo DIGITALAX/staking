@@ -1,33 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
-import { ApolloClient, InMemoryCache, HttpLink, gql } from "@apollo/client";
-
-const serverMatroidClient = new ApolloClient({
-  link: new HttpLink({
-    uri: process.env.GRAPH_NODE_URL_MATROID,
-  }),
-  cache: new InMemoryCache(),
-});
+import { NextRequest } from "next/server";
+import proxyGraphQuery from "@/app/lib/graphProxy";
 
 export async function POST(request: NextRequest) {
-  try {
-    const { query, variables } = await request.json();
-
-    if (!query) {
-      return NextResponse.json({ error: "Query is required" }, { status: 400 });
-    }
-
-    const result = await serverMatroidClient.query({
-      query: gql(query),
-      variables: variables || {},
-      fetchPolicy: "no-cache",
-      errorPolicy: "all",
-    });
-
-    return NextResponse.json(result);
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: error?.message || "GraphQL query failed" },
-      { status: 500 },
-    );
-  }
+  return proxyGraphQuery(
+    request,
+    "graphql-matroid",
+    process.env.GRAPH_NODE_URL_MATROID,
+  );
 }

@@ -4,10 +4,11 @@ import {
   useBlock,
   useReadContract,
   useReadContracts,
+  usePublicClient,
   useSwitchChain,
-  useWriteContract,
 } from "wagmi";
-import { isAddress, parseUnits, type Abi } from "viem";
+import useWriteContract from "./useGuardedWriteContract";
+import { isAddress, isAddressEqual, parseUnits, type Abi } from "viem";
 import { ABIS } from "@/app/abis";
 import { MATROID_ADDRESSES, MATROID_CHAIN_ID } from "@/app/lib/constants";
 import useTx from "./useTx";
@@ -44,8 +45,8 @@ const earned = (
 };
 
 export const useMatroidGlobalStaking = () => {
-  const { address } = useAccount();
-  const { switchChain } = useSwitchChain();
+  const { address, chainId } = useAccount();
+  const { switchChainAsync } = useSwitchChain();
   const { writeContractAsync, isPending: isWriting } = useWriteContract();
   const { track } = useTx();
 
@@ -182,8 +183,8 @@ export const useMatroidGlobalStaking = () => {
   ]);
 
   const ensureChain = async () => {
-    if (!switchChain) return;
-    await switchChain({ chainId: MATROID_CHAIN_ID });
+    if (chainId === MATROID_CHAIN_ID) return;
+    await switchChainAsync({ chainId: MATROID_CHAIN_ID });
   };
 
   const approve = async (amount: string) => {
@@ -284,22 +285,26 @@ export const useMatroidProjectPoolStaking = ({
   rewardTokens?: string[] | null;
   kind: "erc20" | "nft";
 }) => {
-  const { address } = useAccount();
-  const { switchChain } = useSwitchChain();
+  const { address, chainId } = useAccount();
+  const { switchChainAsync } = useSwitchChain();
   const { writeContractAsync, isPending: isWriting } = useWriteContract();
   const { track } = useTx();
+  const publicClient = usePublicClient({ chainId: MATROID_CHAIN_ID });
 
   const monaAddress = MATROID_ADDRESSES.mona;
+  const registryAddress = MATROID_ADDRESSES.registry;
   const isPoolReady =
     Boolean(poolAddress) && isAddress(poolAddress as string);
   const isMonaReady = isAddress(monaAddress);
+  const isRegistryReady =
+    isAddress(registryAddress) && registryAddress !== ZERO_ADDRESS;
 
   const poolCommonRead = {
     address: poolAddress as `0x${string}`,
     chainId: MATROID_CHAIN_ID,
   } as const;
 
-  const { data: totalStaked } = useReadContract({
+  const { data: totalStaked, refetch: refetchTotalStaked } = useReadContract({
     ...poolCommonRead,
     abi:
       kind === "erc20"
@@ -309,7 +314,7 @@ export const useMatroidProjectPoolStaking = ({
     query: { enabled: isPoolReady },
   });
 
-  const { data: userStaked } = useReadContract({
+  const { data: userStaked, refetch: refetchUserStaked } = useReadContract({
     ...poolCommonRead,
     abi:
       kind === "erc20"
@@ -320,7 +325,7 @@ export const useMatroidProjectPoolStaking = ({
     query: { enabled: isPoolReady && Boolean(address) },
   });
 
-  const { data: allowance } = useReadContract({
+  const { data: allowance, refetch: refetchAllowance } = useReadContract({
     address: monaAddress as `0x${string}`,
     chainId: MATROID_CHAIN_ID,
     abi: ABIS.ERC20,
@@ -332,7 +337,7 @@ export const useMatroidProjectPoolStaking = ({
     query: { enabled: isMonaReady && Boolean(address) && isPoolReady },
   });
 
-  const { data: balance } = useReadContract({
+  const { data: balance, refetch: refetchBalance } = useReadContract({
     address: monaAddress as `0x${string}`,
     chainId: MATROID_CHAIN_ID,
     abi: ABIS.ERC20,
@@ -340,6 +345,13 @@ export const useMatroidProjectPoolStaking = ({
     args: address ? [address] : undefined,
     query: { enabled: isMonaReady && Boolean(address) },
   });
+
+  const refreshPosition = () => {
+    refetchTotalStaked();
+    refetchUserStaked();
+    refetchAllowance();
+    refetchBalance();
+  };
 
   const rewardCalls = useMemo<
     readonly {
@@ -455,8 +467,59 @@ export const useMatroidProjectPoolStaking = ({
   }, [rewardReads.data, rewardTokens, totalStaked, userStaked, latestBlock]);
 
   const ensureChain = async () => {
-    if (!switchChain) return;
-    await switchChain({ chainId: MATROID_CHAIN_ID });
+    if (chainId === MATROID_CHAIN_ID) return;
+    await switchChainAsync({ chainId: MATROID_CHAIN_ID });
+  };
+
+  const verifyRegisteredPool = async (nft?: string) => {
+    if (!publicClient || !isRegistryReady || !isPoolReady) {
+      throw new Error(
+        "Matroid registry is not configured, so this pool cannot be verified. Nothing was sent.",
+      );
+    }
+    const pool = poolAddress as `0x${string}`;
+    const poolAbi = (
+      kind === "erc20"
+        ? ABIS.MatroidProjectStakingPool
+        : ABIS.MatroidProjectNFTStakingPool
+    ) as Abi;
+    const project = (await publicClient.readContract({
+      address: pool,
+      abi: poolAbi,
+      functionName: "project",
+    })) as `0x${string}`;
+    const registered = (await publicClient.readContract({
+      address: registryAddress,
+      abi: ABIS.MatroidRegistry as Abi,
+      functionName: "projectRewards",
+      args: [project],
+    })) as readonly [`0x${string}`, `0x${string}`, number, number, number];
+    const registeredPool = kind === "erc20" ? registered[0] : registered[1];
+    if (
+      !isAddress(registeredPool) ||
+      registeredPool === ZERO_ADDRESS ||
+      !isAddressEqual(registeredPool, pool)
+    ) {
+      throw new Error(
+        `Pool ${pool} is not registered in the Matroid registry. Nothing was sent.`,
+      );
+    }
+    if (nft !== undefined) {
+      if (!isAddress(nft)) {
+        throw new Error("NFT address is not valid. Nothing was sent.");
+      }
+      const whitelisted = (await publicClient.readContract({
+        address: pool,
+        abi: poolAbi,
+        functionName: "nftWhitelisted",
+        args: [nft],
+      })) as boolean;
+      if (!whitelisted) {
+        throw new Error(
+          `NFT ${nft} is not whitelisted on pool ${pool}. Nothing was sent.`,
+        );
+      }
+    }
   };
 
   const approve = async (amount: string) => {
@@ -465,6 +528,7 @@ export const useMatroidProjectPoolStaking = ({
       "approve",
       async () => {
         await ensureChain();
+        await verifyRegisteredPool();
         return await writeContractAsync({
           address: monaAddress as `0x${string}`,
           chainId: MATROID_CHAIN_ID,
@@ -475,6 +539,7 @@ export const useMatroidProjectPoolStaking = ({
       },
       MATROID_CHAIN_ID,
     );
+    refreshPosition();
   };
 
   const stake = async (amount: string) => {
@@ -483,6 +548,7 @@ export const useMatroidProjectPoolStaking = ({
       "stake",
       async () => {
         await ensureChain();
+        await verifyRegisteredPool();
         return await writeContractAsync({
           address: poolAddress as `0x${string}`,
           chainId: MATROID_CHAIN_ID,
@@ -493,6 +559,7 @@ export const useMatroidProjectPoolStaking = ({
       },
       MATROID_CHAIN_ID,
     );
+    refreshPosition();
   };
 
   const unstake = async (amount: string) => {
@@ -511,6 +578,7 @@ export const useMatroidProjectPoolStaking = ({
       },
       MATROID_CHAIN_ID,
     );
+    refreshPosition();
   };
 
   const claim = async (token: string) => {
@@ -540,6 +608,7 @@ export const useMatroidProjectPoolStaking = ({
       "approve",
       async () => {
         await ensureChain();
+        await verifyRegisteredPool(nft);
         return await writeContractAsync({
           address: nft as `0x${string}`,
           chainId: MATROID_CHAIN_ID,
@@ -558,6 +627,7 @@ export const useMatroidProjectPoolStaking = ({
       "stake",
       async () => {
         await ensureChain();
+        await verifyRegisteredPool(nft);
         return await writeContractAsync({
           address: poolAddress as `0x${string}`,
           chainId: MATROID_CHAIN_ID,
@@ -568,6 +638,7 @@ export const useMatroidProjectPoolStaking = ({
       },
       MATROID_CHAIN_ID,
     );
+    refreshPosition();
   };
 
   const unstakeNft = async (nft: string, tokenId: string) => {
@@ -586,6 +657,7 @@ export const useMatroidProjectPoolStaking = ({
       },
       MATROID_CHAIN_ID,
     );
+    refreshPosition();
   };
 
 

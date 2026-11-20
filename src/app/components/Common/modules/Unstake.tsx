@@ -26,7 +26,7 @@ const formatAmount = (value?: bigint, decimals = 18) => {
 
 const PoolCard = ({ pool, dict }: { pool: PoolConfig; dict: any }) => {
   const { address, isConnected, chainId } = useAccount();
-  const { switchChain, isPending: isSwitching } = useSwitchChain();
+  const { switchChainAsync, isPending: isSwitching } = useSwitchChain();
   const { writeContractAsync, isPending: isWriting } = useWriteContract();
   const { track } = useTx();
   const [txError, setTxError] = useState<string | null>(null);
@@ -120,10 +120,9 @@ const PoolCard = ({ pool, dict }: { pool: PoolConfig; dict: any }) => {
     (nftUnclaimed as bigint) > 0n;
 
   const handleSwitch = async () => {
-    if (!switchChain) return;
     setTxError(null);
     try {
-      await switchChain({ chainId: pool.chainId });
+      await switchChainAsync({ chainId: pool.chainId });
     } catch (error) {
       setTxError(dict?.switchFailed);
     }

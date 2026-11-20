@@ -110,7 +110,7 @@ export default function RootLayout({
                   "https://www.flickr.com/photos/emmajanemackinnonlee/",
                 ],
               },
-            }),
+            }).replace(/</g, "\\u003c"),
           }}
         />
       </head>

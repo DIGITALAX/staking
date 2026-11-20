@@ -3,8 +3,8 @@ import {
   useBalance,
   useReadContract,
   useSwitchChain,
-  useWriteContract,
 } from "wagmi";
+import useWriteContract from "./useGuardedWriteContract";
 import { isAddress, parseEther } from "viem";
 import { ABIS } from "@/app/abis";
 import { MATROID_ADDRESSES, MATROID_CHAIN_ID } from "@/app/lib/constants";
@@ -13,8 +13,8 @@ import useTx from "./useTx";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 export const useSponsor = () => {
-  const { address } = useAccount();
-  const { switchChain } = useSwitchChain();
+  const { address, chainId } = useAccount();
+  const { switchChainAsync } = useSwitchChain();
   const { writeContractAsync, isPending: isWriting } = useWriteContract();
   const { track } = useTx();
 
@@ -66,8 +66,8 @@ export const useSponsor = () => {
   });
 
   const ensureChain = async () => {
-    if (!switchChain) return;
-    await switchChain({ chainId: MATROID_CHAIN_ID });
+    if (chainId === MATROID_CHAIN_ID) return;
+    await switchChainAsync({ chainId: MATROID_CHAIN_ID });
   };
 
   const deposit = async (amount: string) => {

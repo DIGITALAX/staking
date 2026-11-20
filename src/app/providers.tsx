@@ -9,6 +9,8 @@ import { mainnet as lens, PublicClient } from "@lens-protocol/client";
 import { FullScreenVideo, TxModal } from "./components/Modules/types/modals.types";
 import { chains } from "@lens-chain/sdk/viem";
 import { MonaStats } from "./components/Common/types/common.types";
+import { ALCHEMY_RPC, IS_PRODUCTION, LENS_RPC } from "./lib/constants";
+import useNotice from "./components/Modules/hooks/useNotice";
 
 type StatsCache = {
   loaded: boolean;
@@ -28,22 +30,27 @@ export const ModalContext = createContext<
       setStatsCache: (e: SetStateAction<StatsCache>) => void;
       txModal: TxModal;
       setTxModal: (e: SetStateAction<TxModal>) => void;
+      noticeOpen: boolean;
+      hideNotice: () => void;
     }
   | undefined
 >(undefined);
 
 const connectors = [injected({ target: "metaMask" })];
 
+const alchemyKey = process.env.NEXT_PUBLIC_ALCHEMY_KEY;
+const localChains = IS_PRODUCTION ? [] : [anvil, zksyncInMemoryNode];
+
 export const config = createConfig({
-  chains: [mainnet, polygon, chains.mainnet, chains.testnet, anvil, zksyncInMemoryNode],
+  chains: [mainnet, polygon, chains.mainnet, chains.testnet, ...localChains],
   transports: {
-    [mainnet.id]: http(
-      `https://rpc.lens.xyz/${process.env.NEXT_PUBLIC_ALCHEMY_KEY}`,
-    ),
-    [polygon.id]: http(
-      `https://rpc.lens.xyz/${process.env.NEXT_PUBLIC_ALCHEMY_KEY}`,
-    ),
-    [chains.mainnet.id]: http("https://rpc.lens.xyz"),
+    [mainnet.id]: alchemyKey
+      ? http(`${ALCHEMY_RPC.eth}${alchemyKey}`)
+      : http(),
+    [polygon.id]: alchemyKey
+      ? http(`${ALCHEMY_RPC.poly}${alchemyKey}`)
+      : http(),
+    [chains.mainnet.id]: http(LENS_RPC),
     [chains.testnet.id]: http(
       process.env.NEXT_PUBLIC_LENS_TESTNET_RPC_URL ||
         "https://rpc.testnet.lens.xyz",
@@ -73,6 +80,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     open: false,
     status: "wallet",
   });
+  const { noticeOpen, hideNotice } = useNotice();
 
   useEffect(() => {
     if (!lensClient) {
@@ -98,6 +106,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
               setStatsCache,
               txModal,
               setTxModal,
+              noticeOpen,
+              hideNotice,
             }}
           >
             {children}

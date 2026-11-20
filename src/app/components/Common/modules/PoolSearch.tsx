@@ -10,7 +10,8 @@ import {
 import Image from "next/image";
 import { FunctionComponent, JSX, useMemo, useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
-import { formatUnits } from "viem";
+import { formatUnits, parseUnits } from "viem";
+import { safeHttpsUrl } from "@/app/lib/helpers";
 import usePoolSearch from "../hooks/usePoolSearch";
 import { IoMdArrowDropdown, IoMdArrowDropright } from "react-icons/io";
 import { AiOutlineLoading } from "react-icons/ai";
@@ -110,7 +111,7 @@ const ProjectPoolCard = ({
   dict: any;
 }) => {
   const { isConnected, chainId } = useAccount();
-  const { switchChain, isPending: isSwitching } = useSwitchChain();
+  const { switchChainAsync, isPending: isSwitching } = useSwitchChain();
   const isWrongChain = isConnected && chainId !== MATROID_CHAIN_ID;
   const [amount, setAmount] = useState("");
   const [tokenId, setTokenId] = useState("");
@@ -126,6 +127,8 @@ const ProjectPoolCard = ({
   const {
     rewards,
     userStaked,
+    allowance,
+    balance,
     approve,
     stake,
     unstake,
@@ -141,22 +144,35 @@ const ProjectPoolCard = ({
   });
 
   const rewardEntries = rewards ? Object.entries(rewards) : [];
-  const canSubmit = Boolean(amount) && Number(amount) > 0;
+  const parsedAmount = useMemo(() => {
+    try {
+      return parseUnits(amount.trim(), 18);
+    } catch (err: any) {
+      return 0n;
+    }
+  }, [amount]);
+  const canSubmit = parsedAmount > 0n;
+  const canApprove =
+    canSubmit && (balance === undefined || parsedAmount <= balance);
+  const canStake =
+    canApprove && (allowance === undefined || parsedAmount <= allowance);
+  const canUnstake =
+    canSubmit && (userStaked === undefined || parsedAmount <= userStaked);
   const pendingSelected = selectedRewardToken
     ? ((rewards as Record<string, bigint> | null)?.[selectedRewardToken] ?? 0n)
     : 0n;
 
   const handleSwitch = async () => {
-    if (!switchChain) return;
-    await switchChain({ chainId: MATROID_CHAIN_ID });
+    try {
+      await switchChainAsync({ chainId: MATROID_CHAIN_ID });
+    } catch (err: any) {
+      console.log("switch chain failed", err?.message);
+    }
   };
 
   const projectImage = resolveUri(meta?.image);
   const projectLink =
-    meta?.link ||
-    (pool.project?.metadataUri?.startsWith("https://")
-      ? pool.project?.metadataUri
-      : undefined);
+    safeHttpsUrl(meta?.link) || safeHttpsUrl(pool.project?.metadataUri);
 
   return (
     <div id="crt" className="relative min-w-66 w-66 h-fit flex flex-col rounded-2xl">
@@ -198,7 +214,7 @@ const ProjectPoolCard = ({
           <a
             href={projectLink}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="relative w-full h-fit px-2 underline break-all"
           >
             {projectLink}
@@ -309,27 +325,27 @@ const ProjectPoolCard = ({
             <PoolActionButton
               label={isSwitching ? dict?.switching : dict?.switchToLens}
               onClick={handleSwitch}
-              disabled={!switchChain || isSwitching}
+              disabled={isSwitching}
               size="sm"
             />
           ) : (
             <div className="relative w-full h-fit flex flex-row flex-wrap gap-2">
               <PoolActionButton
                 label={dict?.approve}
-                onClick={() => approve(amount)}
-                disabled={!canSubmit || isWriting}
+                onClick={() => approve(amount.trim())}
+                disabled={!canApprove || isWriting}
                 size="sm"
               />
               <PoolActionButton
                 label={dict?.stake}
-                onClick={() => stake(amount)}
-                disabled={!canSubmit || isWriting}
+                onClick={() => stake(amount.trim())}
+                disabled={!canStake || isWriting}
                 size="sm"
               />
               <PoolActionButton
                 label={dict?.unstake}
-                onClick={() => unstake(amount)}
-                disabled={!canSubmit || isWriting}
+                onClick={() => unstake(amount.trim())}
+                disabled={!canUnstake || isWriting}
                 size="sm"
               />
               {pool.rewardTokens?.[0] && (
@@ -384,7 +400,7 @@ const ProjectPoolCard = ({
             <PoolActionButton
               label={isSwitching ? dict?.switching : dict?.switchToLens}
               onClick={handleSwitch}
-              disabled={!switchChain || isSwitching}
+              disabled={isSwitching}
               size="sm"
             />
           ) : (

@@ -35,19 +35,19 @@ const Stats = ({ dict }: { dict: any }) => {
 
   const getStakedTotals = (pools?: SubgraphPool[]) => {
     if (!pools?.length) {
-      return { amount: 0n, count: 0 };
+      return { amount: 0n, count: 0n };
     }
     return pools.reduce(
       (acc, pool) => {
-        if (!pool.totalStaked) return acc;
+        if (!pool.totalStaked || !/^\d+$/.test(pool.totalStaked)) return acc;
         if (isAmountPool(pool.kind)) {
           acc.amount += BigInt(pool.totalStaked);
         } else {
-          acc.count += Number(pool.totalStaked);
+          acc.count += BigInt(pool.totalStaked);
         }
         return acc;
       },
-      { amount: 0n, count: 0 },
+      { amount: 0n, count: 0n },
     );
   };
 
@@ -192,7 +192,7 @@ const Stats = ({ dict }: { dict: any }) => {
                     {dict?.staked}: {formatAmount(ethStakedTotals.amount)}
                   </div>
                   <div className="font-dosis text-xs text-black/60">
-                    {dict?.stakedNfts}: {ethStakedTotals.count}
+                    {dict?.stakedNfts}: {ethStakedTotals.count.toString()}
                   </div>
                   <div className="font-dosis text-xs text-black/60">
                     {dict?.poolsTitle}: {ethPoolsQuery.data?.pools?.length ?? "--"}
@@ -258,7 +258,7 @@ const Stats = ({ dict }: { dict: any }) => {
                     {dict?.staked}: {formatAmount(polyStakedTotals.amount)}
                   </div>
                   <div className="font-dosis text-xs text-black/60">
-                    {dict?.stakedNfts}: {polyStakedTotals.count}
+                    {dict?.stakedNfts}: {polyStakedTotals.count.toString()}
                   </div>
                   <div className="font-dosis text-xs text-black/60">
                     {dict?.poolsTitle}: {polyPoolsQuery.data?.pools?.length ?? "--"}

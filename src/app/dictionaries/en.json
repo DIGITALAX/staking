@@ -183,6 +183,7 @@
   "txSuccess": "Transaction confirmed!",
   "txError": "Transaction failed",
   "txClose": "Close",
+  "contractNotice": "The DIGITALAX staking contracts are being rebuilt. Until the new ones are live, new staking here is switched off. If you have NFTs or tokens staked, you can still unstake them. For more details go to",
   "deposit": "Deposit",
   "reward": "Reward",
   "switching": "Switching",

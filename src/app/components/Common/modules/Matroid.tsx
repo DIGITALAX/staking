@@ -23,7 +23,7 @@ const formatAmount = (value?: bigint, decimals = 18) => {
 
 const Matroid = ({ dict }: { dict: any }) => {
   const { address, isConnected, chainId } = useAccount();
-  const { switchChain, isPending: isSwitching } = useSwitchChain();
+  const { switchChainAsync, isPending: isSwitching } = useSwitchChain();
   const [amount, setAmount] = useState("");
   const [ethAmount, setEthAmount] = useState("");
 
@@ -71,8 +71,11 @@ const Matroid = ({ dict }: { dict: any }) => {
   }, [allowance, amount]);
 
   const handleSwitch = async () => {
-    if (!switchChain) return;
-    await switchChain({ chainId: MATROID_CHAIN_ID });
+    try {
+      await switchChainAsync({ chainId: MATROID_CHAIN_ID });
+    } catch (err: any) {
+      console.log("switch chain failed", err?.message);
+    }
   };
 
   const handleApprove = async () => {
@@ -196,7 +199,7 @@ const Matroid = ({ dict }: { dict: any }) => {
                   <PoolActionButton
                     label={isSwitching ? dict?.switching : dict?.switchToLens}
                     onClick={handleSwitch}
-                    disabled={!switchChain || isSwitching}
+                    disabled={isSwitching}
                   />
                 ) : (
                   <div className="relative w-full h-fit flex flex-row flex-wrap gap-2">
@@ -310,7 +313,7 @@ const Matroid = ({ dict }: { dict: any }) => {
                   <PoolActionButton
                     label={isSwitching ? dict?.switching : dict?.switchToLens}
                     onClick={handleSwitch}
-                    disabled={!switchChain || isSwitching}
+                    disabled={isSwitching}
                   />
                 ) : (
                   <div className="relative w-full h-fit flex flex-row flex-wrap gap-2">

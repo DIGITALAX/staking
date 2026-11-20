@@ -183,6 +183,7 @@
   "txSuccess": "Transação confirmada!",
   "txError": "A transação falhou",
   "txClose": "Fechar",
+  "contractNotice": "Os contratos de staking da DIGITALAX estão sendo reconstruídos. Até que os novos estejam ativos, novo staking está desativado aqui. Se você tem NFTs ou tokens em staking, ainda pode retirá-los. Para mais detalhes acesse",
   "deposit": "Depositar",
   "reward": "Recompensa",
   "switching": "Trocando",

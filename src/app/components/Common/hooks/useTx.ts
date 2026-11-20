@@ -3,6 +3,7 @@ import { useAccount } from "wagmi";
 import { useModal } from "connectkit";
 import { waitForTransactionReceipt } from "wagmi/actions";
 import { config, ModalContext } from "@/app/providers";
+import { CONTRACTS_PAUSED_EVENT } from "@/app/lib/constants";
 
 const useTx = () => {
   const context = useContext(ModalContext);
@@ -27,6 +28,10 @@ const useTx = () => {
       return true;
     } catch (err: any) {
       console.log("tx failed", err);
+      if (err?.message === CONTRACTS_PAUSED_EVENT) {
+        context?.setTxModal({ open: false, status: "wallet" });
+        return false;
+      }
       context?.setTxModal({
         open: true,
         status: "error",

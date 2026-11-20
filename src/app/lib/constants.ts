@@ -2,14 +2,65 @@ import { PoolConfig } from "../components/Common/types/common.types";
 
 export const LOCALES: string[] = ["en", "es", "pt", "ar"];
 
+export const CONTRACTS_PAUSED: boolean = true;
+export const CONTRACTS_PAUSED_EVENT: string = "staking-contracts-paused";
+export const NOTICE_STORAGE_KEY: string = "staking-contract-notice-seen";
+export const NOTICE_URL: string = "https://restore.digitalax.xyz";
+export const NOTICE_URL_LABEL: string = "restore.digitalax.xyz";
+export const BLOCKED_CONTRACT_FUNCTIONS: string[] = [
+  "approve",
+  "setApprovalForAll",
+  "stake",
+  "stakeNFT",
+  "deposit",
+];
+
 export const INFURA_GATEWAY: string = "https://cdn.digitalax.xyz";
 export const INFURA_GATEWAY_INTERNAL: string =
   "https://cdn.digitalax.xyz/ipfs/";
 
-export const MATROID_CHAIN_ID = Number(
-  process.env.NEXT_PUBLIC_MATROID_CHAIN_ID ?? 232,
-);
+export const IS_PRODUCTION: boolean = process.env.NODE_ENV === "production";
+export const LENS_MAINNET_CHAIN_ID = 232;
+export const LENS_TESTNET_CHAIN_ID = 37111;
+export const MATROID_ALLOWED_CHAIN_IDS: number[] = IS_PRODUCTION
+  ? [LENS_MAINNET_CHAIN_ID, LENS_TESTNET_CHAIN_ID]
+  : [LENS_MAINNET_CHAIN_ID, LENS_TESTNET_CHAIN_ID, 31337, 260];
+
+const resolveMatroidChainId = (): number => {
+  const raw = process.env.NEXT_PUBLIC_MATROID_CHAIN_ID;
+  if (raw === undefined || raw === "") return LENS_MAINNET_CHAIN_ID;
+  const parsed = Number(raw);
+  if (!MATROID_ALLOWED_CHAIN_IDS.includes(parsed)) {
+    console.error(
+      "NEXT_PUBLIC_MATROID_CHAIN_ID is not an allowed chain, using 232",
+    );
+    return LENS_MAINNET_CHAIN_ID;
+  }
+  return parsed;
+};
+
+export const MATROID_CHAIN_ID = resolveMatroidChainId();
+
+export const RATE_LIMIT_WINDOW_MS = 60000;
+export const RATE_LIMIT_GRAPHQL = 1200;
+export const MAX_GRAPH_QUERY_LENGTH = 10000;
+export const MAX_GRAPH_BODY_LENGTH = 20000;
+export const MAX_GRAPH_QUERY_DEPTH = 8;
+
+export const LEGACY_SUBGRAPH_IDS = {
+  eth: "9PvEAfH671uAzzDmgkkYausJgoB1CXKvziTMaaxtMCF1",
+  poly: "DcGz9H9k4fNnTLP86GJmTRCQ3jmfrT6bSemgmsiXJjt8",
+} as const;
+
+export const ALCHEMY_RPC:{ eth: string; poly: string } = {
+  eth: "https://eth-mainnet.g.alchemy.com/v2/",
+  poly: "https://polygon-mainnet.g.alchemy.com/v2/",
+};
+export const LENS_RPC: string = "https://rpc.lens.xyz";
+
 export const MATROID_ADDRESSES = {
+  registry: (process.env.NEXT_PUBLIC_MATROID_REGISTRY ??
+    "0x0000000000000000000000000000000000000000") as `0x${string}`,
   mona: (process.env.NEXT_PUBLIC_MONA ??
     "0x28547B5b6B405A1444A17694AC84aa2d6A03b3Bd") as `0x${string}`,
   globalStakingPool: (process.env.NEXT_PUBLIC_GLOBAL_STAKING_POOL ??

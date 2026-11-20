@@ -24,7 +24,22 @@ export const formatAmountWithDecimals = (value?: bigint, decimals = 18) => {
   return trimmed ? `${whole}.${trimmed}` : whole;
 };
 
-export const shortAddress = (value?: string) => {
+export const safeHttpsUrl = (raw?: string | null): string | undefined => {
+  if (typeof raw !== "string") return undefined;
+  const value = raw.trim();
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) {
+      return undefined;
+    }
+    return url.toString();
+  } catch (err: any) {
+    return undefined;
+  }
+};
+
+export const shortAddress =(value?: string) => {
   if (!value) return "--";
   return `${value.slice(0, 6)}...${value.slice(-4)}`;
 };
